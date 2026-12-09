@@ -31,7 +31,6 @@ Find electricians, plumbers, AC technicians and other home-service providers acr
 | GET | `/api/services` | List all services |
 | GET | `/api/areas` | List all areas |
 | GET | `/api/providers` | List providers, optional `service` and `area` filters |
-| GET | `/api/providers/:id` | Single provider |
 
 ## Project structure
 
@@ -55,24 +54,6 @@ You need Node.js and a PostgreSQL database (for example a free Neon project).
    Create `backend/.env` with:
    ```
    DATABASE_URL=your_postgres_connection_string
+   PORT=5001
    ```
-   Then run `node server.js` (starts on port 5001).
-3. Frontend:
-   ```
-   cd frontend
-   npm install
-   npm run dev
-   ```
-   Opens on http://localhost:5173.
-
-## Deployment
-
-- Backend on Render, root directory `backend`, env vars `DATABASE_URL` and `FRONTEND_URL`
-- Frontend on Vercel, root directory `frontend`, env var `VITE_API_URL` (the backend URL ending in `/api`)
-- CORS allows only the deployed frontend and `localhost:5173`
-
-## Roadmap
-
-- Provider sign-up and login
-- Admin approval of providers
-- Customer accounts, reviews and contact requests
+   
