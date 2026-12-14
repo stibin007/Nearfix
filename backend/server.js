@@ -3,7 +3,7 @@ const express = require('express');
 const cors = require('cors');
 const { Pool } = require('pg');
 
-const app = express();
+const app = express()
 const allowedOrigins = [
   process.env.FRONTEND_URL,
   'http://localhost:5173',
@@ -16,6 +16,8 @@ const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
   ssl: { rejectUnauthorized: false },
 });
+const authRoutes = require('./auth');
+app.use('/api/auth', authRoutes(pool));
 
 app.get('/api/health', async (req, res) => {
   try {

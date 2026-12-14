@@ -13,6 +13,25 @@ function initials(name) {
     .toUpperCase()
 }
 
+function readToken() {
+  try {
+    return localStorage.getItem('nearfix_token')
+  } catch {
+    return null
+  }
+}
+
+function saveToken(token) {
+  try {
+    if (token) localStorage.setItem('nearfix_token', token)
+    else localStorage.removeItem('nearfix_token')
+  } catch {
+    // storage unavailable: ignore
+  }
+}
+
+const EMPTY_FORM = { name: '', email: '', password: '', role: 'customer' }
+
 function App() {
   const [services, setServices] = useState([])
   const [areas, setAreas] = useState([])
@@ -21,6 +40,13 @@ function App() {
   const [selectedArea, setSelectedArea] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+
+  const [user, setUser] = useState(null)
+  const [showAuth, setShowAuth] = useState(false)
+  const [mode, setMode] = useState('login')
+  const [form, setForm] = useState(EMPTY_FORM)
+  const [authError, setAuthError] = useState('')
+  const [authLoading, setAuthLoading] = useState(false)
 
   // Load the dropdown options once, when the page opens
   useEffect(() => {
@@ -63,6 +89,72 @@ function App() {
     loadProviders()
   }, [selectedService, selectedArea])
 
+  // If a saved login token exists, check it and restore the user
+  useEffect(() => {
+    const token = readToken()
+    if (!token) return
+    async function restoreLogin() {
+      try {
+        const res = await fetch(`${API_URL}/auth/me`, {
+          headers: { Authorization: `Bearer ${token}` },
+        })
+        if (res.ok) {
+          const data = await res.json()
+          setUser(data.user)
+        } else if (res.status === 401) {
+          saveToken(null)
+        }
+      } catch {
+        // backend asleep: keep the token and try again next visit
+      }
+    }
+    restoreLogin()
+  }, [])
+
+  function updateForm(field, value) {
+    setForm((prev) => ({ ...prev, [field]: value }))
+  }
+
+  function openAuth(nextMode) {
+    setMode(nextMode)
+    setAuthError('')
+    setShowAuth(true)
+  }
+
+  async function submitAuth(e) {
+    e.preventDefault()
+    setAuthLoading(true)
+    setAuthError('')
+    try {
+      const body =
+        mode === 'register'
+          ? form
+          : { email: form.email, password: form.password }
+      const res = await fetch(`${API_URL}/auth/${mode}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      })
+      const data = await res.json()
+      if (!res.ok) {
+        setAuthError(data.error || 'Something went wrong')
+      } else {
+        saveToken(data.token)
+        setUser(data.user)
+        setShowAuth(false)
+        setForm(EMPTY_FORM)
+      }
+    } catch {
+      setAuthError('Could not reach the server. Wait a minute and try again.')
+    }
+    setAuthLoading(false)
+  }
+
+  function logout() {
+    saveToken(null)
+    setUser(null)
+  }
+
   const hasFilters = selectedService || selectedArea
 
   function clearFilters() {
@@ -73,9 +165,109 @@ function App() {
   return (
     <div className="app">
       <header className="hero">
+        <div className="auth-bar">
+          {user ? (
+            <>
+              <span className="auth-hello">Hi, {user.name}</span>
+              <button className="auth-btn" onClick={logout}>
+                Log out
+              </button>
+            </>
+          ) : (
+            <>
+              <button className="auth-btn" onClick={() => openAuth('login')}>
+                Log in
+              </button>
+              <button
+                className="auth-btn solid"
+                onClick={() => openAuth('register')}
+              >
+                Sign up
+              </button>
+            </>
+          )}
+        </div>
         <h1>NearFix</h1>
         <p>Find electricians, plumbers and AC technicians in Kerala.</p>
       </header>
+
+      {showAuth && (
+        <div className="modal-backdrop" onClick={() => setShowAuth(false)}>
+          <div className="modal" onClick={(e) => e.stopPropagation()}>
+            <h2>{mode === 'login' ? 'Log in' : 'Create your account'}</h2>
+            <form onSubmit={submitAuth}>
+              {mode === 'register' && (
+                <>
+                  <label>
+                    Name
+                    <input
+                      type="text"
+                      value={form.name}
+                      onChange={(e) => updateForm('name', e.target.value)}
+                      required
+                      minLength={2}
+                      maxLength={100}
+                    />
+                  </label>
+                  <label>
+                    I am a
+                    <select
+                      value={form.role}
+                      onChange={(e) => updateForm('role', e.target.value)}
+                    >
+                      <option value="customer">Customer</option>
+                      <option value="provider">Service provider</option>
+                    </select>
+                  </label>
+                </>
+              )}
+              <label>
+                Email
+                <input
+                  type="email"
+                  value={form.email}
+                  onChange={(e) => updateForm('email', e.target.value)}
+                  required
+                />
+              </label>
+              <label>
+                Password
+                <input
+                  type="password"
+                  value={form.password}
+                  onChange={(e) => updateForm('password', e.target.value)}
+                  required
+                  minLength={mode === 'register' ? 8 : 1}
+                  maxLength={72}
+                />
+              </label>
+              {mode === 'register' && (
+                <p className="hint">At least 8 characters.</p>
+              )}
+              {authError && <p className="message error">{authError}</p>}
+              <button className="submit" type="submit" disabled={authLoading}>
+                {authLoading
+                  ? 'Please wait...'
+                  : mode === 'login'
+                    ? 'Log in'
+                    : 'Sign up'}
+              </button>
+            </form>
+            <p className="switch">
+              {mode === 'login' ? 'New here? ' : 'Already have an account? '}
+              <button
+                className="link"
+                onClick={() => {
+                  setMode(mode === 'login' ? 'register' : 'login')
+                  setAuthError('')
+                }}
+              >
+                {mode === 'login' ? 'Sign up' : 'Log in'}
+              </button>
+            </p>
+          </div>
+        </div>
+      )}
 
       <main className="container">
         <div className="filters">
