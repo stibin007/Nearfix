@@ -2,8 +2,11 @@ require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
 const { Pool } = require('pg');
+const authRoutes = require('./auth');
+const listingRoutes = require('./listings');
+const makeRequireAuth = require('./requireAuth');
 
-const app = express()
+const app = express();
 const allowedOrigins = [
   process.env.FRONTEND_URL,
   'http://localhost:5173',
@@ -16,7 +19,8 @@ const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
   ssl: { rejectUnauthorized: false },
 });
-const authRoutes = require('./auth');
+
+const requireAuth = makeRequireAuth(pool);
 app.use('/api/auth', authRoutes(pool));
 
 app.get('/api/health', async (req, res) => {
@@ -28,6 +32,7 @@ app.get('/api/health', async (req, res) => {
     res.status(500).json({ status: 'error', message: err.message });
   }
 });
+
 // ---------- Services ----------
 app.get('/api/services', async (req, res) => {
   try {
@@ -51,7 +56,7 @@ app.get('/api/areas', async (req, res) => {
 });
 
 // ---------- Providers ----------
-// The same SELECT is used for the list and for a single provider.
+// The same SELECT is used for the list, a single provider and "my listing".
 const PROVIDER_SELECT = `
   SELECT
     p.id,
@@ -74,6 +79,9 @@ const PROVIDER_SELECT = `
   FROM providers p
   LEFT JOIN areas a ON a.id = p.area_id
 `;
+
+// Must come BEFORE /api/providers/:id so "mine" is not read as an id
+app.use('/api/providers', listingRoutes(pool, requireAuth, PROVIDER_SELECT));
 
 // List and filter: /api/providers?service=1&area=2
 app.get('/api/providers', async (req, res) => {
@@ -118,6 +126,7 @@ app.get('/api/providers/:id', async (req, res) => {
     res.status(500).json({ error: 'Failed to fetch provider' });
   }
 });
+
 const PORT = process.env.PORT || 5000;
 app.listen(PORT, (err) => {
   if (err) {

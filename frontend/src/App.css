@@ -358,4 +358,53 @@
 }.container {
   position: relative;
   z-index: 1;
+}.modal textarea {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  margin-top: 4px;
+  padding: 10px 12px;
+  font-size: 16px;
+  font-family: inherit;
+  border: 1px solid #ccd5d0;
+  border-radius: 8px;
+  min-height: 90px;
+  resize: vertical;
+  color: var(--ink);
+}
+
+.group-label {
+  display: block;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 6px 0 12px;
+}
+
+.modal .check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 6px 10px;
+  border: 1px solid #ccd5d0;
+  border-radius: 999px;
+  font-size: 14px;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.modal .check input {
+  display: inline;
+  width: auto;
+  margin: 0;
+}
+
+.message.success {
+  color: var(--green);
 }

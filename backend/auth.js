@@ -1,12 +1,14 @@
 const express = require('express');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
+const makeRequireAuth = require('./requireAuth');
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const ROLES = ['customer', 'provider'];
 
 module.exports = function authRoutes(pool) {
   const router = express.Router();
+  const requireAuth = makeRequireAuth(pool);
 
   function signToken(user) {
     return jwt.sign({ id: user.id, role: user.role }, process.env.JWT_SECRET, {
@@ -18,42 +20,17 @@ module.exports = function authRoutes(pool) {
     return { id: user.id, name: user.name, email: user.email, role: user.role };
   }
 
-  // Blocks the route unless a valid "Authorization: Bearer <token>" header is sent
-  async function requireAuth(req, res, next) {
-    if (!process.env.JWT_SECRET) {
-      return res.status(500).json({ error: 'Server is not configured for login' });
-    }
-    const header = req.headers.authorization || '';
-    const token = header.startsWith('Bearer ') ? header.slice(7) : null;
-    if (!token) {
-      return res.status(401).json({ error: 'Not logged in' });
-    }
-    try {
-      const payload = jwt.verify(token, process.env.JWT_SECRET);
-      const result = await pool.query(
-        'SELECT id, name, email, role FROM users WHERE id = $1',
-        [payload.id]
-      );
-      if (result.rows.length === 0) {
-        return res.status(401).json({ error: 'Account no longer exists' });
-      }
-      req.user = result.rows[0];
-      next();
-    } catch {
-      res.status(401).json({ error: 'Invalid or expired token' });
-    }
-  }
-
   // POST /api/auth/register  { name, email, password, role }
   router.post('/register', async (req, res) => {
     try {
       if (!process.env.JWT_SECRET) {
         return res.status(500).json({ error: 'Server is not configured for login' });
       }
-      const name = String(req.body.name || '').trim();
-      const email = String(req.body.email || '').trim().toLowerCase();
-      const password = String(req.body.password || '');
-      const role = req.body.role || 'customer';
+      const body = req.body || {};
+      const name = String(body.name || '').trim();
+      const email = String(body.email || '').trim().toLowerCase();
+      const password = String(body.password || '');
+      const role = body.role || 'customer';
 
       if (name.length < 2 || name.length > 100) {
         return res.status(400).json({ error: 'Name must be 2 to 100 characters' });
@@ -92,8 +69,9 @@ module.exports = function authRoutes(pool) {
       if (!process.env.JWT_SECRET) {
         return res.status(500).json({ error: 'Server is not configured for login' });
       }
-      const email = String(req.body.email || '').trim().toLowerCase();
-      const password = String(req.body.password || '');
+      const body = req.body || {};
+      const email = String(body.email || '').trim().toLowerCase();
+      const password = String(body.password || '');
 
       const result = await pool.query('SELECT * FROM users WHERE email = $1', [email]);
       const user = result.rows[0];
