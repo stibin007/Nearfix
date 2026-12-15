@@ -355,4 +355,7 @@
   cursor: pointer;
   padding: 0;
   font-size: 14px;
+}.container {
+  position: relative;
+  z-index: 1;
 }
